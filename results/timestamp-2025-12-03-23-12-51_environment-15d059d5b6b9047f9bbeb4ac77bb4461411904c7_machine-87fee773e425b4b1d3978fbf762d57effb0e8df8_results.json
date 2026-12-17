@@ -530,41 +530,6 @@
                 "network_total_time_in_seconds": 182.3654499053955
             }
         },
-        "network_tracking_remote_file_reading.HDF5PyNWBFsspecHttpsPreloadedWithCacheFileReadBenchmark.track_network_read_hdf5_pynwb_fsspec_https_preloaded_with_cache": {
-            "{'name': 'EcephysTestCase', 'https_url': 'https://dandiarchive.s3.amazonaws.com/blobs/30c/6cc/30c6cc7b-4d17-4237-9786-66623a6c65eb'}": {
-                "total_transfer_in_number_of_packets": 118877,
-                "total_traffic_in_number_of_web_packets": 11859,
-                "amount_downloaded_in_number_of_packets": 107018,
-                "amount_uploaded_in_number_of_packets": 11859,
-                "total_transfer_in_bytes": 159405671,
-                "amount_downloaded_in_bytes": 158638521,
-                "amount_uploaded_in_bytes": 767150,
-                "total_transfer_time_in_seconds": 20.260136999993296,
-                "network_total_time_in_seconds": 20.432941913604736
-            },
-            "{'name': 'OphysTestCase', 'https_url': 'https://dandiarchive.s3.amazonaws.com/blobs/bee/852/bee85254-7ba5-4719-9daf-80345646208c'}": {
-                "total_transfer_in_number_of_packets": 39036,
-                "total_traffic_in_number_of_web_packets": 6045,
-                "amount_downloaded_in_number_of_packets": 32991,
-                "amount_uploaded_in_number_of_packets": 6045,
-                "total_transfer_in_bytes": 49358341,
-                "amount_downloaded_in_bytes": 48901808,
-                "amount_uploaded_in_bytes": 456533,
-                "total_transfer_time_in_seconds": 7.695787000002297,
-                "network_total_time_in_seconds": 8.089811086654663
-            },
-            "{'name': 'IcephysTestCase', 'https_url': 'https://dandiarchive.s3.amazonaws.com/blobs/c98/3a4/c983a4e1-097a-402c-bda8-e6a41cb7e24a'}": {
-                "total_transfer_in_number_of_packets": 44055,
-                "total_traffic_in_number_of_web_packets": 8429,
-                "amount_downloaded_in_number_of_packets": 35626,
-                "amount_uploaded_in_number_of_packets": 8429,
-                "total_transfer_in_bytes": 53479493,
-                "amount_downloaded_in_bytes": 52824846,
-                "amount_uploaded_in_bytes": 654647,
-                "total_transfer_time_in_seconds": 8.621181000001132,
-                "network_total_time_in_seconds": 12.094947099685669
-            }
-        },
         "network_tracking_remote_file_reading.HDF5PyNWBFsspecS3PreloadedNoCacheFileReadBenchmark.track_network_read_hdf5_pynwb_fsspec_s3_preloaded_no_cache": {
             "{'name': 'EcephysTestCase', 'https_url': 'https://dandiarchive.s3.amazonaws.com/blobs/30c/6cc/30c6cc7b-4d17-4237-9786-66623a6c65eb'}": {
                 "total_transfer_in_number_of_packets": 3083517,
@@ -600,41 +565,6 @@
                 "network_total_time_in_seconds": 142.9464750289917
             }
         },
-        "network_tracking_remote_file_reading.HDF5PyNWBFsspecS3PreloadedWithCacheFileReadBenchmark.track_network_read_hdf5_pynwb_fsspec_s3_preloaded_with_cache": {
-            "{'name': 'EcephysTestCase', 'https_url': 'https://dandiarchive.s3.amazonaws.com/blobs/30c/6cc/30c6cc7b-4d17-4237-9786-66623a6c65eb'}": {
-                "total_transfer_in_number_of_packets": 1133810,
-                "total_traffic_in_number_of_web_packets": 96437,
-                "amount_downloaded_in_number_of_packets": 1037373,
-                "amount_uploaded_in_number_of_packets": 96437,
-                "total_transfer_in_bytes": 1556077544,
-                "amount_downloaded_in_bytes": 1549384629,
-                "amount_uploaded_in_bytes": 6692915,
-                "total_transfer_time_in_seconds": 161.36836799840606,
-                "network_total_time_in_seconds": 161.6923360824585
-            },
-            "{'name': 'OphysTestCase', 'https_url': 'https://dandiarchive.s3.amazonaws.com/blobs/bee/852/bee85254-7ba5-4719-9daf-80345646208c'}": {
-                "total_transfer_in_number_of_packets": 198861,
-                "total_traffic_in_number_of_web_packets": 18798,
-                "amount_downloaded_in_number_of_packets": 180063,
-                "amount_uploaded_in_number_of_packets": 18798,
-                "total_transfer_in_bytes": 270323529,
-                "amount_downloaded_in_bytes": 268966348,
-                "amount_uploaded_in_bytes": 1357181,
-                "total_transfer_time_in_seconds": 22.092722999998664,
-                "network_total_time_in_seconds": 22.580667734146118
-            },
-            "{'name': 'IcephysTestCase', 'https_url': 'https://dandiarchive.s3.amazonaws.com/blobs/c98/3a4/c983a4e1-097a-402c-bda8-e6a41cb7e24a'}": {
-                "total_transfer_in_number_of_packets": 44756,
-                "total_traffic_in_number_of_web_packets": 5552,
-                "amount_downloaded_in_number_of_packets": 39204,
-                "amount_uploaded_in_number_of_packets": 5552,
-                "total_transfer_in_bytes": 58616545,
-                "amount_downloaded_in_bytes": 58231272,
-                "amount_uploaded_in_bytes": 385273,
-                "total_transfer_time_in_seconds": 4.3221830000008366,
-                "network_total_time_in_seconds": 8.43960976600647
-            }
-        },
         "network_tracking_remote_file_reading.HDF5PyNWBRemfilePreloadedNoCacheFileReadBenchmark.track_network_read_hdf5_pynwb_remfile_preloaded_no_cache": {
             "{'name': 'EcephysTestCase', 'https_url': 'https://dandiarchive.s3.amazonaws.com/blobs/30c/6cc/30c6cc7b-4d17-4237-9786-66623a6c65eb'}": {
                 "total_transfer_in_number_of_packets": 4011,
@@ -668,41 +598,6 @@
                 "amount_uploaded_in_bytes": 184133,
                 "total_transfer_time_in_seconds": 15.89434099999332,
                 "network_total_time_in_seconds": 17.22828698158264
-            }
-        },
-        "network_tracking_remote_file_reading.HDF5PyNWBRemfilePreloadedWithCacheFileReadBenchmark.track_network_read_hdf5_pynwb_remfile_preloaded_with_cache": {
-            "{'name': 'EcephysTestCase', 'https_url': 'https://dandiarchive.s3.amazonaws.com/blobs/30c/6cc/30c6cc7b-4d17-4237-9786-66623a6c65eb'}": {
-                "total_transfer_in_number_of_packets": 3955,
-                "total_traffic_in_number_of_web_packets": 272,
-                "amount_downloaded_in_number_of_packets": 3683,
-                "amount_uploaded_in_number_of_packets": 272,
-                "total_transfer_in_bytes": 5260702,
-                "amount_downloaded_in_bytes": 5234141,
-                "amount_uploaded_in_bytes": 26561,
-                "total_transfer_time_in_seconds": 5.20113200000022,
-                "network_total_time_in_seconds": 5.39649510383606
-            },
-            "{'name': 'OphysTestCase', 'https_url': 'https://dandiarchive.s3.amazonaws.com/blobs/bee/852/bee85254-7ba5-4719-9daf-80345646208c'}": {
-                "total_transfer_in_number_of_packets": 3747,
-                "total_traffic_in_number_of_web_packets": 353,
-                "amount_downloaded_in_number_of_packets": 3394,
-                "amount_uploaded_in_number_of_packets": 353,
-                "total_transfer_in_bytes": 4846565,
-                "amount_downloaded_in_bytes": 4813392,
-                "amount_uploaded_in_bytes": 33173,
-                "total_transfer_time_in_seconds": 2.6732899999999775,
-                "network_total_time_in_seconds": 2.975862979888916
-            },
-            "{'name': 'IcephysTestCase', 'https_url': 'https://dandiarchive.s3.amazonaws.com/blobs/c98/3a4/c983a4e1-097a-402c-bda8-e6a41cb7e24a'}": {
-                "total_transfer_in_number_of_packets": 32849,
-                "total_traffic_in_number_of_web_packets": 2736,
-                "amount_downloaded_in_number_of_packets": 30113,
-                "amount_uploaded_in_number_of_packets": 2736,
-                "total_transfer_in_bytes": 44071465,
-                "amount_downloaded_in_bytes": 43852532,
-                "amount_uploaded_in_bytes": 218933,
-                "total_transfer_time_in_seconds": 14.880544999994896,
-                "network_total_time_in_seconds": 16.296361923217773
             }
         },
         "network_tracking_remote_file_reading.HDF5PyNWBRos3PreloadedFileReadBenchmark.track_network_read_hdf5_pynwb_ros3_preloaded_with_cache": {
