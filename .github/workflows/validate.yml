@@ -1,0 +1,35 @@
+name: Validate Records
+
+on:
+  pull_request:
+  # The benchmark runners commit their results straight to `dev`. This marks a bad commit, but cannot block it.
+  push:
+    branches:
+      - dev
+    paths:
+      - 'results/**'
+      - 'machines/**'
+      - 'environments/**'
+      - '.github/scripts/**'
+      - '.github/workflows/validate.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Test the validator
+        run: python3 .github/scripts/test_validate_records.py
+
+      # Only reads the records. Broken ones fail this step; failed packet captures are a warning, and the job
+      # summary lists their files.
+      - name: Validate the records
+        run: python3 .github/scripts/validate_records.py
