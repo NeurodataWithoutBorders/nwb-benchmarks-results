@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Check the recorded benchmark files of this repository. Nothing is changed, moved or deleted.
 
 Usage: python3 .github/scripts/validate_records.py [repository root]
@@ -20,9 +19,11 @@ from pathlib import Path
 from typing import Any, NamedTuple, Optional
 
 # The oldest versions the analysis reads by default: `BenchmarkDatabase.create_database` in nwb-benchmarks,
-# src/nwb_benchmarks/database/_processing.py. Older records only have to be valid JSON.
+# src/nwb_benchmarks/database/_processing.py. Older records only have to be valid JSON, except that the analysis first
+# loads all results from version 1.0.0 on (`Results.safe_load_from_json`, _models.py), and stops at a missing key.
 # Environment files have no version, so all of them are checked.
 MINIMUM_RESULTS_VERSION = (3, 0, 0)
+MINIMUM_LOADED_RESULTS_VERSION = (1, 0, 0)
 MINIMUM_MACHINES_VERSION = (1, 4, 0)
 
 RESULTS_KEYS = ("database_version", "timestamp", "commit_hash", "environment_id", "machine_id", "results")
@@ -37,8 +38,17 @@ MACHINE_FILE_NAME = re.compile(r"machine-(?P<id>[0-9a-f]{40})\.json")
 
 NETWORK_TRACKING_PREFIX = "network_tracking"
 PACKET_COUNT = "total_traffic_in_number_of_web_packets"
-# These may legitimately send nothing: the data is already in memory, or in a local JSON file.
-MAY_SEND_NOTHING = ("Preloaded", "Lindi")
+# A working capture can find no packets for these: the data is already in memory or in a cache on disk, or only the
+# local Lindi JSON file is read.
+MAY_SEND_NOTHING = (
+    "PreloadedWithCache",
+    "RemfilePreloadedNoCacheContinuousSlice",
+    "ROS3PreloadedContinuousSlice",
+    "track_network_read_lindi_h5py",
+)
+# Opening a remote file always needs packets, unless a part of it was loaded before or the index is a local Lindi file.
+FILE_READING_PREFIX = "network_tracking_remote_file_reading"
+MAY_OPEN_WITHOUT_PACKETS = ("Preloaded", "Lindi")
 
 # The parsed files of one folder by file name. None stands for a file that could not be read, which is already
 # reported, so that later checks skip its content but still know that it exists.
@@ -53,10 +63,10 @@ class Error(NamedTuple):
 
 @dataclass
 class MachineCaptures:
-    """The network tracking results of one machine."""
+    """The network tracking results of one machine, without the benchmarks that may send nothing."""
 
     tracked_files: int = 0
-    failed_benchmarks: dict[str, list[str]] = field(default_factory=dict)  # by results file
+    failed_benchmarks: dict[str, list[str]] = field(default_factory=dict)  # in Markdown, by results file
 
 
 @dataclass
@@ -157,11 +167,18 @@ def check_environments(report: Report) -> None:
 
 
 def lists_pynwb(environment: dict[str, Any]) -> bool:
-    """Whether `pynwb` is in the package list, which is under the one top-level key that is not `runtime`."""
+    """Whether `pynwb` is in the package list, which is under the one top-level key that is not `runtime`.
+
+    For a virtual environment on top of conda, that list describes the conda base, and only the distributions under
+    `runtime` describe the interpreter that ran the benchmarks. The analysis reads both.
+    """
     package_lists = [value for key, value in environment.items() if key != "runtime"]
     if len(package_lists) != 1 or not isinstance(package_lists[0], list):
         return False
-    return any(isinstance(package, dict) and package.get("name") == "pynwb" for package in package_lists[0])
+    runtime = environment.get("runtime")
+    distributions = runtime.get("python_distributions") if isinstance(runtime, dict) else None
+    packages = package_lists[0] + (distributions if isinstance(distributions, list) else [])
+    return any(isinstance(package, dict) and package.get("name") == "pynwb" for package in packages)
 
 
 # --- Results ----------------------------------------------------------------------------------------------------------
@@ -184,6 +201,8 @@ def check_results(report: Report) -> None:
             reason = f"the database_version is {record['database_version']!r}, not like '5.0.0'"
             report.errors.append(Error(location, reason))
             continue
+        if version >= MINIMUM_LOADED_RESULTS_VERSION:
+            check_results_keys(location, record, report.errors)
         if version < MINIMUM_RESULTS_VERSION:
             report.old_results += 1
             continue
@@ -205,11 +224,14 @@ def check_results(report: Report) -> None:
             report.errors.append(Error(f"environments/{name}", reason))
 
 
-def check_results_content(name: str, record: dict[str, Any], errors: list[Error]) -> None:
-    location = f"results/{name}"
+def check_results_keys(location: str, record: dict[str, Any], errors: list[Error]) -> None:
     missing_keys = [key for key in RESULTS_KEYS if key not in record]
     if missing_keys:
         errors.append(Error(location, f"lacks {', '.join(missing_keys)}"))
+
+
+def check_results_content(name: str, record: dict[str, Any], errors: list[Error]) -> None:
+    location = f"results/{name}"
     if "results" in record and not (isinstance(record["results"], dict) and record["results"]):
         errors.append(Error(location, "holds no results"))
 
@@ -232,11 +254,15 @@ def check_references(location: str, record: dict[str, Any], report: Report) -> N
             report.errors.append(Error(location, reason))
 
 
+def always_needs_packets(benchmark: str) -> bool:
+    return benchmark.startswith(FILE_READING_PREFIX) and not any(word in benchmark for word in MAY_OPEN_WITHOUT_PACKETS)
+
+
 def record_captures(location: str, record: dict[str, Any], report: Report) -> None:
-    """Note whether each network tracking benchmark of a results file captured any packets.
+    """Note the network tracking benchmarks of a results file whose captures failed.
 
     A benchmark failed when all of its cases counted zero packets. A single zero is common and often right, such as
-    for a slice that was already read.
+    for a slice that was already read, so it only counts as failed for the opening of a remote file.
     """
     if not isinstance(record.get("results"), dict):
         return
@@ -252,11 +278,13 @@ def record_captures(location: str, record: dict[str, Any], report: Report) -> No
         return
     captures = report.captures.setdefault(str(record.get("machine_id")), MachineCaptures())
     captures.tracked_files += 1
-    failed_benchmarks = [
-        benchmark
-        for benchmark, cases in tracked.items()
-        if all(isinstance(case, dict) and case.get(PACKET_COUNT) == 0 for case in cases.values())
-    ]
+    failed_benchmarks = []
+    for benchmark, cases in tracked.items():
+        empty_cases = [name for name, case in cases.items() if isinstance(case, dict) and case.get(PACKET_COUNT) == 0]
+        if len(empty_cases) == len(cases):
+            failed_benchmarks.append(f"`{benchmark}`")
+        elif empty_cases and always_needs_packets(benchmark):
+            failed_benchmarks.append(f"`{benchmark}` (only {', '.join(f'`{name}`' for name in empty_cases)})")
     if failed_benchmarks:
         captures.failed_benchmarks[location] = failed_benchmarks
 
@@ -292,7 +320,7 @@ def describe_captures(machine_id: str, captures: MachineCaptures, machines: Reco
     name = machine.get("name") or "unnamed machine"
     return (
         f"{name} ({machine_id[:8]}): failed packet captures, with no packets recorded, in "
-        f"{len(captures.failed_benchmarks)} of {captures.tracked_files} results files with network tracking"
+        f"{len(captures.failed_benchmarks)} of {captures.tracked_files} results files that should have recorded packets"
     )
 
 
@@ -311,10 +339,7 @@ def print_report(report: Report) -> None:
     for machine_id, captures in report.failed_captures.items():
         description = describe_captures(machine_id, captures, report.machines)
         print(f"::warning::{escape(description)}" if on_github else f"warning: {description}")
-        lines = [
-            f"- `{path}`: {', '.join(f'`{benchmark}`' for benchmark in benchmarks)}"
-            for path, benchmarks in captures.failed_benchmarks.items()
-        ]
+        lines = [f"- `{path}`: {', '.join(benchmarks)}" for path, benchmarks in captures.failed_benchmarks.items()]
         if summary_path:
             summary += [f"### {description}", "", *lines, ""]
         else:
@@ -324,7 +349,7 @@ def print_report(report: Report) -> None:
             summary_file.write("\n".join(["## Failed packet captures", "", *summary]) + "\n")
 
     print(
-        "Older records, only checked for valid JSON: "
+        "Older records, only checked for valid JSON and, in results from version 1.0.0 on, for missing keys: "
         f"{report.old_results} of {len(report.results)} results files and "
         f"{report.old_machines} of {len(report.machines)} machine files."
     )

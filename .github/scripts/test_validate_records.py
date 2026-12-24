@@ -20,6 +20,7 @@ NO_ID = "0" * 40
 PYNWB = {"name": "pynwb", "version": "3.1.2", "build": "pypi_0", "channel": "pypi"}
 CONDA = {"name": "conda", "version": "25.1.1", "build": "py310_0", "channel": "conda-forge"}
 TRACKED = "network_tracking_remote_slicing.HDF5PyNWBROS3ContinuousSliceBenchmark.track_network_during_slice"
+FILE_READING = "network_tracking_remote_file_reading"
 
 
 class ValidateRecordsTest(unittest.TestCase):
@@ -42,8 +43,8 @@ class ValidateRecordsTest(unittest.TestCase):
         (self.root / path).write_text(text, encoding="utf-8")
         return path
 
-    def add_environment(self, packages: list[dict[str, str]]) -> str:
-        environment = {"runtime": {"conda_available": True}, "3.13.0 | packaged by conda-forge": packages}
+    def add_environment(self, packages: list[dict[str, str]], **runtime: Any) -> str:
+        environment = {"runtime": {"conda_available": True, **runtime}, "3.13.0 | packaged by conda-forge": packages}
         environment_id = validate_records.compute_id(environment)
         self.write(f"environments/environment-{environment_id}.json", environment)
         return environment_id
@@ -128,7 +129,7 @@ class ValidateRecordsTest(unittest.TestCase):
         (self.root / "results").rmdir()
         self.assert_errors(("results", "does not exist"))
 
-    # a. Strict JSON
+    # Strict JSON
 
     def test_malformed_json_fails_in_every_folder(self) -> None:
         self.assert_errors(
@@ -167,7 +168,7 @@ class ValidateRecordsTest(unittest.TestCase):
         environment_path = self.write(f"environments/environment-{self.environment_id}.json", "{")
         self.assert_errors((environment_path, "is not valid JSON"))
 
-    # b. File names
+    # File names
 
     def test_file_name_of_another_form_fails(self) -> None:
         for path in (
@@ -181,7 +182,7 @@ class ValidateRecordsTest(unittest.TestCase):
                 self.assert_errors((copy, "the file name does not match"))
                 (self.root / copy).unlink()
 
-    # c. Keys and values of a results file
+    # Keys and values of a results file
 
     def test_missing_keys_fail(self) -> None:
         record = self.results_record()
@@ -214,7 +215,7 @@ class ValidateRecordsTest(unittest.TestCase):
             (machine_path, "the version is None"),
         )
 
-    # d. References
+    # References
 
     def test_missing_environment_and_machine_files_fail(self) -> None:
         path = self.add_results(environment_id=NO_ID, machine_id=NO_ID)
@@ -227,7 +228,7 @@ class ValidateRecordsTest(unittest.TestCase):
         self.add_machine(cpu_count=16)
         self.assert_passes()
 
-    # e. IDs
+    # IDs
 
     def test_content_that_does_not_fit_the_id_fails(self) -> None:
         for path in (
@@ -244,12 +245,22 @@ class ValidateRecordsTest(unittest.TestCase):
         self.assertEqual(self.add_machine(name="another name"), self.machine_id)
         self.assert_passes()
 
-    # f. pynwb
+    # pynwb
 
     def test_environment_without_pynwb_fails_once(self) -> None:
         environment_id = self.add_environment([CONDA])
         self.add_results(environment_id=environment_id)
         self.add_results(environment_id=environment_id, timestamp=LATER_TIMESTAMP)
+        self.assert_errors((f"environments/environment-{environment_id}.json", "does not list pynwb"))
+
+    def test_virtual_environment_on_top_of_conda_passes(self) -> None:
+        environment_id = self.add_environment([CONDA], python_distributions=[{"name": "pynwb", "version": "3.1.2"}])
+        self.add_results(environment_id=environment_id)
+        self.assert_passes()
+
+    def test_environment_without_pynwb_in_either_list_fails(self) -> None:
+        environment_id = self.add_environment([CONDA], python_distributions=[{"name": "h5py", "version": "3.12.1"}])
+        self.add_results(environment_id=environment_id)
         self.assert_errors((f"environments/environment-{environment_id}.json", "does not list pynwb"))
 
     def test_environment_without_pynwb_that_no_results_refer_to_passes(self) -> None:
@@ -271,8 +282,17 @@ class ValidateRecordsTest(unittest.TestCase):
         self.write("machines/old.json", {"name": "bench", "version": "1.3.0"})
         lines = self.assert_passes()
         self.assertIn(
-            "Older records, only checked for valid JSON: 2 of 3 results files and 1 of 2 machine files.", lines
+            "Older records, only checked for valid JSON and, in results from version 1.0.0 on, for missing keys: "
+            "2 of 3 results files and 1 of 2 machine files.",
+            lines,
         )
+
+    def test_older_results_that_the_analysis_loads_need_every_key(self) -> None:
+        record = self.results_record(database_version="1.0.0")
+        del record["machine_id"]
+        self.write("results/loaded.json", record)
+        self.write("results/not_loaded.json", {**record, "database_version": "0.9.0"})
+        self.assert_errors(("results/loaded.json", "lacks machine_id"))
 
     def test_versions_are_compared_as_numbers(self) -> None:
         self.write("results/new.json", self.results_record(database_version="10.0.0"))
@@ -281,7 +301,7 @@ class ValidateRecordsTest(unittest.TestCase):
             ("results/new.json", "the file name does not match"), ("machines/new.json", "the file name does not match")
         )
 
-    # g. Failed packet captures
+    # Failed packet captures
 
     def test_capture_without_packets_warns_and_passes(self) -> None:
         paths = [self.add_tracking([0, 0]), self.add_tracking([0], timestamp=LATER_TIMESTAMP)]
@@ -291,22 +311,46 @@ class ValidateRecordsTest(unittest.TestCase):
             [line for line in lines if line.startswith("warning")],
             [
                 f"warning: bench ({self.machine_id[:8]}): failed packet captures, with no packets recorded, "
-                "in 2 of 3 results files with network tracking"
+                "in 2 of 3 results files that should have recorded packets"
             ],
         )
         self.assertEqual([line for line in lines if TRACKED in line], [f"  - `{path}`: `{TRACKED}`" for path in paths])
         self.assertIn("1 warning(s)", lines[-1])
 
     def test_capture_that_may_be_empty_does_not_warn(self) -> None:
-        tracking = "network_tracking_remote_slicing"
+        slices = "network_tracking_remote_slicing"
         for packet_counts, benchmark in (
             ([0, 12], TRACKED),
-            ([0, 0], f"{tracking}.HDF5PyNWBROS3PreloadedContinuousSliceBenchmark.track_network_during_slice"),
-            ([0, 0], f"{tracking}.LindiLocalJSONContinuousSliceBenchmark.track_network_during_slice"),
+            ([12, 12], f"{FILE_READING}.HDF5H5pyFileReadBenchmark.track_network_read_hdf5_h5py_ros3"),
+            ([0, 0], f"{slices}.HDF5PyNWBRemfilePreloadedWithCacheContinuousSliceBenchmark.track_network_during_slice"),
+            ([0, 0], f"{slices}.HDF5PyNWBRemfilePreloadedNoCacheContinuousSliceBenchmark.track_network_during_slice"),
+            ([0, 0], f"{slices}.HDF5PyNWBROS3PreloadedContinuousSliceBenchmark.track_network_during_slice"),
+            ([0, 0], f"{FILE_READING}.LindiLocalJSONFileReadBenchmark.track_network_read_lindi_h5py"),
+            ([0, 12], f"{FILE_READING}.LindiLocalJSONFileReadBenchmark.track_network_read_lindi_pynwb"),
+            ([0, 12], f"{FILE_READING}.HDF5PyNWBRos3PreloadedFileReadBenchmark.track_network_read_hdf5_pynwb_ros3"),
         ):
             with self.subTest(benchmark):
                 self.add_tracking(packet_counts, benchmark=benchmark)
                 self.assertIn("0 warning(s)", self.assert_passes()[-1])
+
+    def test_empty_capture_of_lindi_or_preloaded_benchmark_that_reads_remotely_warns(self) -> None:
+        for benchmark in (
+            "network_tracking_remote_slicing.LindiLocalJSONContinuousSliceBenchmark.track_network_during_slice",
+            "network_tracking_remote_slicing.ZarrPyNWBS3PreloadedContinuousSliceBenchmark.track_network_during_slice",
+            f"{FILE_READING}.HDF5PyNWBRos3PreloadedFileReadBenchmark.track_network_read_hdf5_pynwb_ros3",
+        ):
+            with self.subTest(benchmark):
+                path = self.add_tracking([0, 0], benchmark=benchmark)
+                lines = self.assert_passes()
+                self.assertIn(f"  - `{path}`: `{benchmark}`", lines)
+                self.assertIn("1 warning(s)", lines[-1])
+
+    def test_opening_a_remote_file_once_without_packets_warns(self) -> None:
+        benchmark = f"{FILE_READING}.HDF5H5pyFileReadBenchmark.track_network_read_hdf5_h5py_ros3"
+        path = self.add_tracking([12, 0, 12], benchmark=benchmark)
+        lines = self.assert_passes()
+        self.assertIn(f"  - `{path}`: `{benchmark}` (only `{{'name': 'Case1'}}`)", lines)
+        self.assertIn("1 warning(s)", lines[-1])
 
     def test_older_capture_does_not_warn(self) -> None:
         self.add_tracking([0], database_version="2.2.0")
